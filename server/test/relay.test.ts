@@ -101,6 +101,35 @@ describe('relay end to end', () => {
     b.close()
   })
 
+  it('lets a disconnected guest rejoin the same room and exchange input', async () => {
+    const host = new FakeClient(relay.port())
+    await host.open()
+    host.send({ type: 'join', name: 'host' })
+    const { room, seed } = await host.next('joined')
+    await host.next('peers')
+
+    const guest = new FakeClient(relay.port())
+    await guest.open()
+    guest.send({ type: 'join', room, name: 'guest' })
+    expect(await guest.next('joined')).toMatchObject({ room, seed })
+    await host.next('peers')
+    guest.close()
+    expect((await host.next('peers')).peers).toHaveLength(1)
+
+    const back = new FakeClient(relay.port())
+    await back.open()
+    back.send({ type: 'join', room, name: 'guest' })
+    const joined = await back.next('joined')
+    expect(joined).toMatchObject({ room, seed })
+    expect(joined.peers).toHaveLength(2)
+    back.send({ type: 'input', event: { type: 'clear' } })
+    const input = await host.next('input')
+    expect(input).toMatchObject({ from: joined.you, event: { type: 'clear' } })
+    expect(await back.next('input')).toEqual(input)
+    back.close()
+    host.close()
+  })
+
   it('gives a late joiner the authority state', async () => {
     const a = new FakeClient(relay.port())
     await a.open()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_ROOM_GRACE_MS, MAX_PEERS_PER_ROOM, parseClientMessage } from '../src/protocol.ts'
-import { RoomRegistry, sanitizeName } from '../src/registry.ts'
+import { MAX_ROOMS, RoomRegistry, sanitizeName } from '../src/registry.ts'
 
 const T0 = 1_000_000
 
@@ -59,6 +59,32 @@ describe('RoomRegistry', () => {
     expect(out[0].msg).toMatchObject({ type: 'error', message: 'room is full' })
   })
 
+  it('limits new rooms without blocking joins or reconnects during the grace period', () => {
+    const registry = new RoomRegistry(seededRng())
+    const first = joinedMessage(registry, 'host', undefined)
+    for (let i = 1; i < MAX_ROOMS; i++) joinedMessage(registry, `peer-${i}`, undefined)
+
+    const create = () => registry.join('new', ' ', 'anon', T0)[0].msg
+    expect(create()).toMatchObject({
+      type: 'error',
+      message: 'relay at room limit, try again later',
+    })
+    expect(registry.roomOf('new')).toBeUndefined()
+    expect(registry.roomCount).toBe(MAX_ROOMS)
+    expect(joinedMessage(registry, 'guest', first.room).seed).toBe(first.seed)
+    registry.leave('guest', T0)
+    registry.leave('host', T0)
+    registry.maintain(T0 + EMPTY_ROOM_GRACE_MS - 1)
+    expect(create().type).toBe('error')
+    expect(joinedMessage(registry, 'back', first.room).seed).toBe(first.seed)
+    registry.leave('back', T0 + EMPTY_ROOM_GRACE_MS)
+    registry.maintain(T0 + 2 * EMPTY_ROOM_GRACE_MS)
+    expect(registry.join('new', undefined, 'anon', T0 + 2 * EMPTY_ROOM_GRACE_MS)[0].msg.type).toBe(
+      'joined',
+    )
+    expect(registry.roomCount).toBe(MAX_ROOMS)
+  })
+
   it('refuses messages from a peer that has not joined', () => {
     const registry = new RoomRegistry(seededRng())
     const out = registry.handle('ghost', { type: 'input', event: { type: 'clear' } }, T0)
@@ -78,8 +104,10 @@ describe('RoomRegistry', () => {
   it('gives every new room a distinct code', () => {
     const registry = new RoomRegistry()
     const codes = new Set<string>()
-    for (let i = 0; i < 50; i++) codes.add(registry.createRoom(T0).code)
-    expect(codes.size).toBe(50)
+    for (let i = 0; i < MAX_ROOMS; i++)
+      codes.add(joinedMessage(registry, `peer-${i}`, undefined).room)
+    expect(codes.size).toBe(MAX_ROOMS)
+    expect(registry.createRoom(T0)).toBeNull()
   })
 })
 
