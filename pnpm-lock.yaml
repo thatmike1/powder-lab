@@ -173,8 +173,8 @@ importers:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
       ws:
-        specifier: ^8.21.3
-        version: 8.21.3
+        specifier: ^8.23.2
+        version: 8.23.2
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.4.16
@@ -1264,8 +1264,8 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -2142,6 +2142,6 @@ snapshots:
       siginfo: 2.0.0
       stackback: 0.0.2
 
-  ws@8.21.3: {}
+  ws@8.23.2: {}
 
   yallist@3.1.1: {}

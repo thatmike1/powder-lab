@@ -8,6 +8,9 @@ import {
 } from './protocol.ts'
 import { Room } from './room.ts'
 
+// Each room can retain a full state, even while empty during reconnect grace.
+export const MAX_ROOMS = 16
+
 /**
  * the set of live rooms plus the peer -> room mapping. like `Room` this is pure:
  * it takes a wall clock and returns messages to deliver, so the whole relay is
@@ -33,7 +36,8 @@ export class RoomRegistry {
   }
 
   /** create a room with a fresh unused code and a fresh random seed */
-  createRoom(now: number): Room {
+  createRoom(now: number): Room | null {
+    if (this.rooms.size >= MAX_ROOMS) return null
     let code = generateRoomCode(this.rng)
     while (this.rooms.has(code)) code = generateRoomCode(this.rng)
     const seed = Math.floor(this.rng() * 0x1_0000_0000) >>> 0 || 1
@@ -50,7 +54,9 @@ export class RoomRegistry {
     if (this.peerRooms.has(peerId)) return [errorTo(peerId, 'already in a room', now)]
     let room: Room
     if (requested === undefined || requested.trim() === '') {
-      room = this.createRoom(now)
+      const created = this.createRoom(now)
+      if (!created) return [errorTo(peerId, 'relay at room limit, try again later', now)]
+      room = created
     } else {
       const code = normalizeRoomCode(requested)
       if (!isValidRoomCode(code)) return [errorTo(peerId, 'malformed room code', now)]
